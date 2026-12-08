@@ -3,6 +3,7 @@ package com.danidu.ytmusictesting
 import android.app.Application
 import android.content.ComponentName
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
@@ -21,7 +22,31 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
+/** One horizontal row on the Home screen, filled by a YT Music song search. */
+data class Shelf(
+    val title: String,
+    val subtitle: String?,
+    val query: String,
+    val songs: List<Song> = emptyList(),
+    val loading: Boolean = true,
+)
+
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
+
+    // ---- home state ----
+    // Edit this list to change what the Home screen shows.
+    val shelves = mutableStateListOf(
+        Shelf("Top picks for you", null, "Sinhala hits 2026"),
+        Shelf("Indian Music", null, "Bollywood hits 2026"),
+        Shelf("Tamil Hits", null, "Tamil hits 2026"),
+        Shelf("New releases", null, "new songs 2026"),
+        Shelf("All hits", null, "Pop hits 2026"),
+        Shelf("Fresh drops", "LATEST HITS, SERVED HOT!", "latest hits this week"),
+        Shelf("Ghazal & Sufi Essentials", null, "Ghazal Sufi songs"),
+        Shelf("This year in music", "THE HITS OF 2026", "Hits of 2026"),
+    )
+
+    val recent = mutableStateListOf<Song>()
 
     // ---- search state ----
     var query by mutableStateOf("")
@@ -110,6 +135,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }, ContextCompat.getMainExecutor(context))
 
+        loadHome()
+
         // progress ticker
         viewModelScope.launch {
             while (isActive) {
@@ -132,6 +159,22 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         hasNext = c.hasNextMediaItem()
         hasPrevious = c.hasPreviousMediaItem()
         durationMs = if (c.duration == C.TIME_UNSET) 0L else c.duration
+    }
+
+    fun loadHome() {
+        for (i in shelves.indices) {
+            val query = shelves[i].query
+            viewModelScope.launch {
+                val songs = try {
+                    YtMusicSource.search(query).take(15)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList()
+                }
+                shelves[i] = shelves[i].copy(songs = songs, loading = false)
+            }
+        }
     }
 
     fun search() {
@@ -157,6 +200,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun playSongs(songs: List<Song>, index: Int) {
         val c = controller ?: return
         playerError = null
+        songs.getOrNull(index)?.let { played ->
+            recent.removeAll { it.id == played.id }
+            recent.add(0, played)
+            if (recent.size > 20) recent.removeAt(recent.lastIndex)
+        }
         c.setMediaItems(songs.map { it.toMediaItem() }, index, 0L)
         c.prepare()
         c.play()

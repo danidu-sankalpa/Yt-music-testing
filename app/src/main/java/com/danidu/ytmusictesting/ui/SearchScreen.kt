@@ -42,13 +42,19 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 
 @Composable
-fun SearchScreen(vm: PlayerViewModel, onOpenPlayer: () -> Unit) {
+fun SearchScreen(vm: PlayerViewModel, onOpenPlayer: () -> Unit, onHome: () -> Unit) {
     val focus = LocalFocusManager.current
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            if (vm.currentTitle != null) MiniPlayer(vm = vm, onClick = onOpenPlayer)
+            AppBottomBar(
+                vm = vm,
+                homeSelected = false,
+                onHome = onHome,
+                onSearch = {},
+                onOpenPlayer = onOpenPlayer,
+            )
         },
     ) { padding ->
         Column(
@@ -144,54 +150,5 @@ private fun SongRow(song: Song, onClick: () -> Unit) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-@Composable
-private fun MiniPlayer(vm: PlayerViewModel, onClick: () -> Unit) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-    ) {
-        Row(
-            Modifier
-                .navigationBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = vm.currentArtwork,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(MaterialTheme.colorScheme.surface),
-            )
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    vm.currentTitle ?: "",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-                Text(
-                    vm.currentArtist ?: "",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = vm::togglePlay) {
-                Icon(
-                    imageVector = if (vm.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    contentDescription = if (vm.playing) "Pause" else "Play",
-                )
-            }
-        }
     }
 }
