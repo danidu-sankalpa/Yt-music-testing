@@ -51,6 +51,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private var controllerFuture: ListenableFuture<MediaController>? = null
     private var accentJob: Job? = null
     private var sleepJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var lyricsFor: String? = null
+    private val lyricsCache = HashMap<String, Lyrics?>()
 
     // ---- home ----
     // Edit this list to change what the Home screen shows.
@@ -140,6 +143,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var playerError by mutableStateOf<String?>(null)
+        private set
+
+    var lyrics by mutableStateOf<Lyrics?>(null)
+        private set
+
+    var lyricsLoading by mutableStateOf(false)
         private set
 
     var sleepEndsAt by mutableStateOf<Long?>(null)
@@ -259,6 +268,31 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         queueIndex = c.currentMediaItemIndex
         queue = List(c.mediaItemCount) { c.getMediaItemAt(it).toSong() }
         durationMs = if (c.duration == C.TIME_UNSET) 0L else c.duration
+
+        if (currentId != lyricsFor) loadLyrics(c.currentMediaItem?.toSong())
+    }
+
+    private fun loadLyrics(song: Song?) {
+        lyricsJob?.cancel()
+        lyricsFor = song?.id
+        lyrics = null
+        if (song == null) {
+            lyricsLoading = false
+            return
+        }
+        if (lyricsCache.containsKey(song.id)) {
+            lyrics = lyricsCache[song.id]
+            lyricsLoading = false
+            return
+        }
+        lyricsLoading = true
+        lyricsJob = viewModelScope.launch {
+            delay(400) // skip the request when the user is skipping through songs quickly
+            val found = LrcLibSource.fetch(song.title, song.artist, song.durationSec)
+            lyricsCache[song.id] = found
+            lyrics = found
+            lyricsLoading = false
+        }
     }
 
     /** Picks a colour from the artwork; every screen tints itself with it. */

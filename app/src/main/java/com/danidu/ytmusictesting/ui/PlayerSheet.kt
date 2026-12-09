@@ -37,6 +37,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -264,6 +265,7 @@ private fun FullPlayer(
     onMenu: (Song) -> Unit,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
+    var showLyrics by remember { mutableStateOf(false) }
     val duration = vm.durationMs.coerceAtLeast(1L)
     val progress = scrub ?: (vm.positionMs.toFloat() / duration).coerceIn(0f, 1f)
 
@@ -307,21 +309,34 @@ private fun FullPlayer(
             }
         }
 
-        Spacer(Modifier.weight(1f))
-
-        Art(
-            vm.currentArtwork,
+        // artwork and lyrics share this space and cross-fade
+        Box(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .aspectRatio(1f)
-                .graphicsLayer {
-                    scaleX = artScale
-                    scaleY = artScale
-                },
-            RoundedCornerShape(28.dp),
-        )
-
-        Spacer(Modifier.weight(1f))
+                .padding(vertical = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Crossfade(targetState = showLyrics, label = "artOrLyrics") { lyricsOpen ->
+                if (lyricsOpen) {
+                    LyricsView(vm, Modifier.fillMaxSize())
+                } else {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Art(
+                            vm.currentArtwork,
+                            Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(1f)
+                                .graphicsLayer {
+                                    scaleX = artScale
+                                    scaleY = artScale
+                                },
+                            RoundedCornerShape(28.dp),
+                        )
+                    }
+                }
+            }
+        }
 
         // title + like
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -486,6 +501,12 @@ private fun FullPlayer(
                 label = vm.sleepRemainingMs?.let { formatTime(it) } ?: "Sleep",
                 highlighted = vm.sleepEndsAt != null,
                 onClick = onSleep,
+            )
+            BottomPill(
+                icon = Icons.Rounded.FormatQuote,
+                label = "Lyrics",
+                highlighted = showLyrics,
+                onClick = { showLyrics = !showLyrics },
             )
             BottomPill(
                 icon = Icons.AutoMirrored.Rounded.QueueMusic,
