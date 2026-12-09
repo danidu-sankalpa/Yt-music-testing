@@ -34,8 +34,65 @@ data class LikedEntry(
     val likedAt: Long,
 )
 
+@Entity(tableName = "searches")
+data class SearchEntry(
+    @PrimaryKey val query: String,
+    val searchedAt: Long,
+)
+
+@Entity(tableName = "playlists")
+data class PlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val createdAt: Long,
+)
+
+@Entity(tableName = "playlist_songs", primaryKeys = ["playlistId", "songId"])
+data class PlaylistSongEntry(
+    val playlistId: Long,
+    val songId: String,
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String?,
+    val durationSec: Long,
+    val addedAt: Long,
+)
+
 @Dao
 interface MusicDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertSearch(entry: SearchEntry)
+
+    @Query("SELECT * FROM searches ORDER BY searchedAt DESC LIMIT 15")
+    fun searches(): Flow<List<SearchEntry>>
+
+    @Query("DELETE FROM searches WHERE `query` = :query")
+    suspend fun deleteSearch(query: String)
+
+    @Query("DELETE FROM searches")
+    suspend fun clearSearches()
+
+    @Insert
+    suspend fun insertPlaylist(playlist: PlaylistEntity): Long
+
+    @Query("SELECT * FROM playlists ORDER BY createdAt DESC")
+    fun playlists(): Flow<List<PlaylistEntity>>
+
+    @Query("SELECT * FROM playlist_songs ORDER BY addedAt ASC")
+    fun playlistSongs(): Flow<List<PlaylistSongEntry>>
+
+    @Query("DELETE FROM playlists WHERE id = :id")
+    suspend fun deletePlaylist(id: Long)
+
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :id")
+    suspend fun deletePlaylistSongs(id: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun addToPlaylist(entry: PlaylistSongEntry)
+
+    @Query("DELETE FROM playlist_songs WHERE playlistId = :playlistId AND songId = :songId")
+    suspend fun removeFromPlaylist(playlistId: Long, songId: String)
+
     @Insert
     suspend fun insertHistory(entry: HistoryEntry)
 
@@ -65,7 +122,7 @@ interface MusicDao {
     suspend fun unlike(songId: String)
 }
 
-@Database(entities = [HistoryEntry::class, LikedEntry::class], version = 1, exportSchema = false)
+@Database(entities = [HistoryEntry::class, LikedEntry::class, SearchEntry::class, PlaylistEntity::class, PlaylistSongEntry::class], version = 2, exportSchema = false)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun dao(): MusicDao
 
@@ -79,7 +136,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "ytmusic.db",
-                ).build().also { instance = it }
+                ).fallbackToDestructiveMigration().build().also { instance = it }
             }
     }
 }
@@ -87,3 +144,5 @@ abstract class AppDatabase : RoomDatabase() {
 fun HistoryEntry.toSong() = Song(songId, title, artist, thumbnailUrl, durationSec)
 
 fun LikedEntry.toSong() = Song(songId, title, artist, thumbnailUrl, durationSec)
+
+fun PlaylistSongEntry.toSong() = Song(songId, title, artist, thumbnailUrl, durationSec)

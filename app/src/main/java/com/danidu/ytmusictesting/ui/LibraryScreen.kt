@@ -16,7 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -46,6 +54,9 @@ fun LibraryScreen(
     onMenu: (Song) -> Unit,
     bottomPad: Dp,
 ) {
+    var creating by remember { mutableStateOf(false) }
+    if (creating) NewPlaylistDialog(onCreate = { vm.createPlaylist(it) }, onDismiss = { creating = false })
+
     LazyColumn(
         Modifier
             .fillMaxSize()
@@ -76,6 +87,25 @@ fun LibraryScreen(
                 subtitle = "${vm.history.size} plays",
                 tint = Ink.Mint,
                 onClick = { onOpen("history") },
+            )
+        }
+
+        item {
+            LibraryEntry(
+                icon = Icons.Rounded.Add,
+                title = "New playlist",
+                subtitle = "Create your own",
+                tint = Ink.Cream,
+                onClick = { creating = true },
+            )
+        }
+        items(vm.playlists) { pl ->
+            LibraryEntry(
+                icon = Icons.AutoMirrored.Rounded.QueueMusic,
+                title = pl.name,
+                subtitle = "${pl.songs.size} songs",
+                tint = Ink.Mint,
+                onClick = { onOpen("pl:${pl.id}") },
             )
         }
 
@@ -144,6 +174,7 @@ fun SongListScreen(
     onBack: () -> Unit,
     onMenu: (Song) -> Unit,
     bottomPad: Dp,
+    onDelete: (() -> Unit)? = null,
 ) {
     LazyColumn(
         Modifier
@@ -153,8 +184,16 @@ fun SongListScreen(
     ) {
         item {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Ink.Cream)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack, modifier = Modifier.offset(x = (-12).dp)) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = Ink.Cream)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    if (onDelete != null) {
+                        IconButton(onClick = onDelete) {
+                            Icon(Icons.Rounded.Delete, contentDescription = "Delete playlist", tint = Ink.Muted)
+                        }
+                    }
                 }
                 Text(title, style = MaterialTheme.typography.headlineLarge, color = Ink.Cream)
                 Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = Ink.Muted)

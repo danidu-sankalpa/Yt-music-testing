@@ -43,6 +43,8 @@ data class Shelf(
 
 private val DefaultAccent = Color(0xFF0E4D45)
 
+data class PlaylistInfo(val id: Long, val name: String, val songs: List<Song>)
+
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     private val dao = AppDatabase.get(app).dao()
@@ -79,6 +81,12 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var likedIds by mutableStateOf<Set<String>>(emptySet())
+        private set
+
+    var playlists by mutableStateOf<List<PlaylistInfo>>(emptyList())
+        private set
+
+    var recentSearches by mutableStateOf<List<String>>(emptyList())
         private set
 
     // ---- search ----
@@ -233,6 +241,17 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
 
+        viewModelScope.launch {
+            dao.searches().collect { rows -> recentSearches = rows.map { it.query } }
+        }
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(dao.playlists(), dao.playlistSongs()) { lists, songs ->
+                lists.map { pl ->
+                    PlaylistInfo(pl.id, pl.name, songs.filter { it.playlistId == pl.id }.map { it.toSong() })
+                }
+            }.collect { playlists = it }
+        }
+
         loadHome()
 
         // progress ticker
@@ -372,6 +391,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun search() {
         val q = query.trim()
         if (q.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) { dao.insertSearch(SearchEntry(q, System.currentTimeMillis())) }
         viewModelScope.launch {
             searching = true
             searchError = null
@@ -388,6 +408,55 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
     }
+
+    fun searchFor(text: String) {
+        query = text
+        search()
+    }
+
+    fun deleteSearch(text: String) {
+        viewModelScope.launch(Dispatchers.IO) { dao.deleteSearch(text) }
+    }
+
+    fun clearSearches() {
+        viewModelScope.launch(Dispatchers.IO) { dao.clearSearches() }
+    }
+
+    // ---- playlists ----
+
+    fun createPlaylist(name: String, firstSong: Song? = null) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val id = dao.insertPlaylist(PlaylistEntity(name = clean, createdAt = System.currentTimeMillis()))
+            firstSong?.let { dao.addToPlaylist(it.toPlaylistEntry(id)) }
+        }
+    }
+
+    fun deletePlaylist(id: Long) {
+        viewModelScope.launch(Dispatchers.IO) {
+            dao.deletePlaylistSongs(id)
+            dao.deletePlaylist(id)
+        }
+    }
+
+    fun addToPlaylist(id: Long, song: Song) {
+        viewModelScope.launch(Dispatchers.IO) { dao.addToPlaylist(song.toPlaylistEntry(id)) }
+    }
+
+    fun removeFromPlaylist(id: Long, song: Song) {
+        viewModelScope.launch(Dispatchers.IO) { dao.removeFromPlaylist(id, song.id) }
+    }
+
+    private fun Song.toPlaylistEntry(playlistId: Long) = PlaylistSongEntry(
+        playlistId = playlistId,
+        songId = id,
+        title = title,
+        artist = artist,
+        thumbnailUrl = thumbnailUrl,
+        durationSec = durationSec,
+        addedAt = System.currentTimeMillis(),
+    )
 
     // ---- playback ----
 

@@ -1,6 +1,13 @@
 package com.danidu.ytmusictesting
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,11 +91,57 @@ fun SearchScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
                         .padding(24.dp),
                 )
 
-                vm.results.isEmpty() -> Text(
-                    "Search for a song to start",
-                    color = Ink.Muted,
-                    modifier = Modifier.align(Alignment.Center),
-                )
+                vm.results.isEmpty() -> if (vm.recentSearches.isEmpty()) {
+                    Text(
+                        "Search for a song to start",
+                        color = Ink.Muted,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                } else {
+                    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = bottomPad)) {
+                        item {
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 20.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "Recent searches",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = Ink.Cream,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = vm::clearSearches) { Text("Clear", color = Ink.Mint) }
+                            }
+                        }
+                        items(vm.recentSearches) { text ->
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        focus.clearFocus()
+                                        vm.searchFor(text)
+                                    }
+                                    .padding(start = 20.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Icon(Icons.Rounded.History, contentDescription = null, tint = Ink.Muted)
+                                Text(
+                                    text,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = Ink.Cream,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                )
+                                IconButton(onClick = { vm.deleteSearch(text) }) {
+                                    Icon(Icons.Rounded.Close, contentDescription = "Remove", tint = Ink.Muted)
+                                }
+                            }
+                        }
+                    }
+                }
 
                 else -> LazyColumn(
                     Modifier.fillMaxSize(),

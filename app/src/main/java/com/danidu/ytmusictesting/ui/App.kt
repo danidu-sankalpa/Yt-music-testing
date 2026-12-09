@@ -43,6 +43,8 @@ fun AppShell(vm: PlayerViewModel = viewModel()) {
     var tab by rememberSaveable { mutableStateOf(NavTab.Home) }
     var sub by rememberSaveable { mutableStateOf<String?>(null) }
     var menuSong by remember { mutableStateOf<Song?>(null) }
+    var menuPlaylistId by remember { mutableStateOf<Long?>(null) }
+    var pickerSong by remember { mutableStateOf<Song?>(null) }
     var showQueue by remember { mutableStateOf(false) }
     var showSleep by remember { mutableStateOf(false) }
 
@@ -107,6 +109,24 @@ fun AppShell(vm: PlayerViewModel = viewModel()) {
                     bottomPad = bottomPad,
                 )
 
+                currentSub?.startsWith("pl:") == true -> {
+                    val id = currentSub.removePrefix("pl:").toLongOrNull()
+                    val pl = vm.playlists.firstOrNull { it.id == id }
+                    SongListScreen(
+                        title = pl?.name ?: "Playlist",
+                        subtitle = "${pl?.songs?.size ?: 0} songs",
+                        songs = pl?.songs.orEmpty(),
+                        vm = vm,
+                        onBack = { sub = null },
+                        onMenu = { menuSong = it; menuPlaylistId = id },
+                        bottomPad = bottomPad,
+                        onDelete = {
+                            if (id != null) vm.deletePlaylist(id)
+                            sub = null
+                        },
+                    )
+                }
+
                 currentTab == NavTab.Home -> HomeScreen(vm, onMenu = { menuSong = it }, bottomPad = bottomPad)
 
                 currentTab == NavTab.Library -> LibraryScreen(
@@ -151,8 +171,18 @@ fun AppShell(vm: PlayerViewModel = viewModel()) {
         }
 
         menuSong?.let { song ->
-            SongMenuSheet(song, vm) { menuSong = null }
+            val plId = menuPlaylistId
+            SongMenuSheet(
+                song = song,
+                vm = vm,
+                onAddToPlaylist = { pickerSong = song },
+                onRemoveFromPlaylist = if (plId != null) ({ vm.removeFromPlaylist(plId, song) }) else null,
+            ) {
+                menuSong = null
+                menuPlaylistId = null
+            }
         }
+        pickerSong?.let { song -> PlaylistPickerSheet(song, vm) { pickerSong = null } }
         if (showQueue) QueueSheet(vm) { showQueue = false }
         if (showSleep) SleepSheet(vm) { showSleep = false }
     }

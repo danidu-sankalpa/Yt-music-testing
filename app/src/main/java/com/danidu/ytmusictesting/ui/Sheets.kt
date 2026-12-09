@@ -40,7 +40,13 @@ import kotlinx.coroutines.launch
 /** The "..." menu for any song. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SongMenuSheet(song: Song, vm: PlayerViewModel, onDismiss: () -> Unit) {
+fun SongMenuSheet(
+    song: Song,
+    vm: PlayerViewModel,
+    onAddToPlaylist: () -> Unit = {},
+    onRemoveFromPlaylist: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     val state = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     val liked = song.id in vm.likedIds
@@ -88,6 +94,12 @@ fun SongMenuSheet(song: Song, vm: PlayerViewModel, onDismiss: () -> Unit) {
             if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
             if (liked) "Remove from liked songs" else "Add to liked songs",
         ) { act { vm.toggleLike(song) } }
+        MenuItem(Icons.AutoMirrored.Rounded.PlaylistAdd, "Add to playlist") {
+            act { onAddToPlaylist() }
+        }
+        if (onRemoveFromPlaylist != null) {
+            MenuItem(Icons.Rounded.Close, "Remove from this playlist") { act { onRemoveFromPlaylist() } }
+        }
         Spacer(Modifier.height(24.dp))
     }
 }
