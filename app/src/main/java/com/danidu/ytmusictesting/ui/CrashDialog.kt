@@ -37,7 +37,7 @@ fun CrashDialog(report: String, onClose: () -> Unit) {
         },
         confirmButton = {
             TextButton(onClick = { clipboard.setText(AnnotatedString(report)) }) {
-                Text("Copy", color = Ink.Sage)
+                Text("Copy", color = Ink.Mint)
             }
         },
         dismissButton = {

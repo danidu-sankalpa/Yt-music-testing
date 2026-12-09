@@ -4,8 +4,13 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -21,13 +26,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -37,9 +43,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.FormatQuote
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -50,10 +55,7 @@ import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
@@ -64,13 +66,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -83,10 +87,16 @@ import kotlin.math.roundToInt
 
 private val MiniHeight = 60.dp
 private val MiniSideMargin = 12.dp
+private val MiniArt = 44.dp
+private val MiniArtLeft = 8.dp
+private val SideMargin = 28.dp
+private val GrabberHeight = 40.dp
+private val ThumbArt = 56.dp
 
 /**
  * One surface that is both the mini player and the full Now Playing screen.
- * `expansion` goes 0 (mini pill) to 1 (full screen); drag it or tap the mini player.
+ * `expansion` goes 0 (mini pill) to 1 (full screen). The artwork is a single image that
+ * travels between the mini player, the big cover and the small header used with lyrics.
  */
 @Composable
 fun PlayerSheet(
@@ -99,17 +109,38 @@ fun PlayerSheet(
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
-    val accent by animateColorAsState(vm.accent, tween(700), label = "playerAccent")
+
+    var showLyrics by remember { mutableStateOf(false) }
+    val lyricsProgress = animateFloatAsState(
+        targetValue = if (showLyrics) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.9f, stiffness = Spring.StiffnessMediumLow),
+        label = "lyricsProgress",
+    )
+    val artScale by animateFloatAsState(
+        targetValue = if (vm.playing) 1f else 0.86f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
+        label = "artScale",
+    )
 
     val showMini by remember { derivedStateOf { expansion.value < 0.3f } }
     val showFull by remember { derivedStateOf { expansion.value > 0.02f } }
+    val statusTopPx = WindowInsets.statusBars.getTop(density)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val fullHeight = maxHeight
+        val bigArt = minOf(maxWidth - SideMargin * 2, fullHeight * 0.36f)
+
         val miniPx = with(density) { MiniHeight.toPx() }
         val marginPx = with(density) { MiniSideMargin.toPx() }
         val bottomPx = with(density) { miniBottomMargin.toPx() }
         val cornerPx = with(density) { 30.dp.toPx() }
+        val miniArtPx = with(density) { MiniArt.toPx() }
+        val miniArtLeftPx = with(density) { MiniArtLeft.toPx() }
+        val miniArtTopPx = with(density) { ((MiniHeight - MiniArt) / 2).toPx() }
+        val bigArtPx = with(density) { bigArt.toPx() }
+        val thumbPx = with(density) { ThumbArt.toPx() }
+        val sidePx = with(density) { SideMargin.toPx() }
+        val artTopPx = statusTopPx + with(density) { GrabberHeight.toPx() }
         val travelPx = (with(density) { fullHeight.toPx() } - miniPx - bottomPx).coerceAtLeast(1f)
 
         val settle: (Float) -> Unit = { target ->
@@ -146,12 +177,6 @@ fun PlayerSheet(
                     clip = true
                 }
                 .background(Ink.SurfaceHigh)
-                .drawBehind {
-                    drawRect(
-                        brush = Brush.verticalGradient(listOf(accent, Ink.Black)),
-                        alpha = expansion.value.coerceIn(0f, 1f),
-                    )
-                }
                 .draggable(
                     state = dragState,
                     orientation = Orientation.Vertical,
@@ -173,6 +198,7 @@ fun PlayerSheet(
                 ),
         ) {
             if (showFull) {
+                AuroraBackground(vm, expansion, Modifier.fillMaxSize())
                 Box(
                     Modifier
                         .fillMaxWidth()
@@ -184,6 +210,9 @@ fun PlayerSheet(
                 ) {
                     FullPlayer(
                         vm = vm,
+                        showLyrics = showLyrics,
+                        artSize = bigArt,
+                        onToggleLyrics = { showLyrics = !showLyrics },
                         onCollapse = { settle(0f) },
                         onQueue = onQueue,
                         onSleep = onSleep,
@@ -199,8 +228,99 @@ fun PlayerSheet(
                     },
                 )
             }
+
+            // the shared artwork, drawn last so it travels above everything else
+            Art(
+                vm.currentArtwork,
+                Modifier
+                    .layout { measurable, constraints ->
+                        val p = expansion.value.coerceIn(0f, 1f)
+                        val lp = lyricsProgress.value.coerceIn(0f, 1f)
+                        val expandedSize = lerp(bigArtPx, thumbPx, lp)
+                        val size = lerp(miniArtPx, expandedSize, p).roundToInt()
+                        val placeable = measurable.measure(Constraints.fixed(size, size))
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            val expandedX = lerp((constraints.maxWidth - bigArtPx) / 2f, sidePx, lp)
+                            val x = lerp(miniArtLeftPx, expandedX, p)
+                            val y = lerp(miniArtTopPx, artTopPx, p)
+                            placeable.place(x.roundToInt(), y.roundToInt())
+                        }
+                    }
+                    .graphicsLayer {
+                        val p = expansion.value.coerceIn(0f, 1f)
+                        val lp = lyricsProgress.value.coerceIn(0f, 1f)
+                        val s = lerp(1f, artScale, p * (1f - lp))
+                        scaleX = s
+                        scaleY = s
+                        shadowElevation = p * 28.dp.toPx()
+                        shape = RoundedCornerShape(14.dp)
+                        clip = true
+                    },
+                RoundedCornerShape(14.dp),
+            )
         }
     }
+}
+
+/** Slow drifting blobs of the artwork's colours, like Apple Music's Now Playing. */
+@Composable
+private fun AuroraBackground(
+    vm: PlayerViewModel,
+    expansion: Animatable<Float, AnimationVector1D>,
+    modifier: Modifier,
+) {
+    val c1 by animateColorAsState(vm.accents[0], tween(900), label = "aurora1")
+    val c2 by animateColorAsState(vm.accents[1], tween(900), label = "aurora2")
+    val c3 by animateColorAsState(vm.accents[2], tween(900), label = "aurora3")
+    val transition = rememberInfiniteTransition(label = "aurora")
+    val drift by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "drift",
+    )
+
+    Box(
+        modifier.drawBehind {
+            val p = expansion.value.coerceIn(0f, 1f)
+            val w = size.width
+            val h = size.height
+            drawRect(Ink.Black, alpha = p)
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(c1, Color.Transparent),
+                    center = Offset(w * (0.15f + 0.35f * drift), h * 0.16f),
+                    radius = w * 1.2f,
+                ),
+                alpha = p,
+            )
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(c2, Color.Transparent),
+                    center = Offset(w * (0.95f - 0.4f * drift), h * (0.45f + 0.1f * drift)),
+                    radius = w * 1.1f,
+                ),
+                alpha = p * 0.85f,
+            )
+            drawRect(
+                Brush.radialGradient(
+                    colors = listOf(c3, Color.Transparent),
+                    center = Offset(w * 0.3f, h * (0.95f - 0.15f * drift)),
+                    radius = w * 1.2f,
+                ),
+                alpha = p * 0.7f,
+            )
+            // keep the lower half dark enough for the controls
+            drawRect(
+                Brush.verticalGradient(
+                    colors = listOf(Color.Transparent, Color(0xCC000000)),
+                    startY = h * 0.5f,
+                    endY = h,
+                ),
+                alpha = p,
+            )
+        },
+    )
 }
 
 @Composable
@@ -213,10 +333,10 @@ private fun MiniRow(vm: PlayerViewModel, modifier: Modifier = Modifier) {
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(start = 8.dp, end = 4.dp),
+                .padding(start = MiniArtLeft, end = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Art(vm.currentArtwork, Modifier.size(44.dp), RoundedCornerShape(12.dp))
+            Spacer(Modifier.size(MiniArt)) // the shared artwork sits here
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -234,15 +354,31 @@ private fun MiniRow(vm: PlayerViewModel, modifier: Modifier = Modifier) {
                     color = Ink.Muted,
                 )
             }
-            IconButton(onClick = vm::togglePlay) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .bounceClick(onClick = vm::togglePlay),
+                contentAlignment = Alignment.Center,
+            ) {
                 Icon(
                     imageVector = if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (vm.playing) "Pause" else "Play",
                     tint = Ink.Cream,
+                    modifier = Modifier.size(30.dp),
                 )
             }
-            IconButton(onClick = vm::next, enabled = vm.hasNext) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "Next", tint = Ink.Cream)
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .bounceClick(enabled = vm.hasNext, onClick = vm::next),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    Icons.Rounded.SkipNext,
+                    contentDescription = "Next",
+                    tint = Ink.Cream.copy(alpha = if (vm.hasNext) 1f else 0.35f),
+                    modifier = Modifier.size(30.dp),
+                )
             }
         }
         val fraction = (vm.positionMs.toFloat() / vm.durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
@@ -252,7 +388,7 @@ private fun MiniRow(vm: PlayerViewModel, modifier: Modifier = Modifier) {
                 .padding(start = 20.dp)
                 .fillMaxWidth(fraction)
                 .height(2.dp)
-                .background(Ink.Sage),
+                .background(Ink.Mint),
         )
     }
 }
@@ -260,132 +396,72 @@ private fun MiniRow(vm: PlayerViewModel, modifier: Modifier = Modifier) {
 @Composable
 private fun FullPlayer(
     vm: PlayerViewModel,
+    showLyrics: Boolean,
+    artSize: Dp,
+    onToggleLyrics: () -> Unit,
     onCollapse: () -> Unit,
     onQueue: () -> Unit,
     onSleep: () -> Unit,
     onMenu: (Song) -> Unit,
 ) {
     var scrub by remember { mutableStateOf<Float?>(null) }
-    var showLyrics by remember { mutableStateOf(false) }
     val duration = vm.durationMs.coerceAtLeast(1L)
     val progress = scrub ?: (vm.positionMs.toFloat() / duration).coerceIn(0f, 1f)
-
+    val elapsed = (progress * duration).toLong()
     val liked = vm.currentId?.let { it in vm.likedIds } ?: false
-    val likeScale by animateFloatAsState(
-        targetValue = if (liked) 1.15f else 1f,
-        animationSpec = spring(dampingRatio = 0.35f, stiffness = 400f),
-        label = "likeScale",
-    )
-    val artScale by animateFloatAsState(
-        targetValue = if (vm.playing) 1f else 0.88f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessLow),
-        label = "artScale",
-    )
 
     Column(
         Modifier
             .fillMaxSize()
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 28.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+            .padding(horizontal = SideMargin),
     ) {
-        // top bar
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+        // grabber
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(GrabberHeight)
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onCollapse,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
-            IconButton(onClick = onCollapse) {
-                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Close", tint = Ink.Cream)
-            }
-            Text(
-                "NOW PLAYING",
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall,
-                color = Ink.Muted,
+            Box(
+                Modifier
+                    .size(width = 42.dp, height = 5.dp)
+                    .background(Color(0x66FFFFFF), CircleShape),
             )
-            IconButton(onClick = { vm.currentSong?.let(onMenu) }) {
-                Icon(Icons.Rounded.MoreHoriz, contentDescription = "More", tint = Ink.Cream)
-            }
         }
 
-        // artwork and lyrics share this space and cross-fade
+        // the artwork floats here (see PlayerSheet); this part holds the text and lyrics
         Box(
             Modifier
                 .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth(),
         ) {
-            Crossfade(targetState = showLyrics, label = "artOrLyrics") { lyricsOpen ->
+            Crossfade(targetState = showLyrics, label = "middle") { lyricsOpen ->
                 if (lyricsOpen) {
-                    LyricsView(vm, Modifier.fillMaxSize())
+                    Column(Modifier.fillMaxSize()) {
+                        TitleBlock(vm, liked, startInset = ThumbArt + 14.dp, compact = true, onMenu = onMenu)
+                        Spacer(Modifier.height(8.dp))
+                        LyricsView(vm, Modifier.weight(1f).fillMaxWidth())
+                    }
                 } else {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        Art(
-                            vm.currentArtwork,
-                            Modifier
-                                .fillMaxWidth()
-                                .aspectRatio(1f)
-                                .graphicsLayer {
-                                    scaleX = artScale
-                                    scaleY = artScale
-                                },
-                            RoundedCornerShape(28.dp),
-                        )
+                    Column(Modifier.fillMaxSize()) {
+                        Spacer(Modifier.height(artSize + 24.dp))
+                        TitleBlock(vm, liked, startInset = 0.dp, compact = false, onMenu = onMenu)
                     }
                 }
             }
         }
 
-        // title + like
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    vm.currentTitle ?: "",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = Ink.Cream,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    vm.currentArtist ?: "",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Ink.Sage,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = { vm.currentSong?.let { vm.toggleLike(it) } }) {
-                Icon(
-                    imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                    contentDescription = "Like",
-                    tint = if (liked) Ink.Gold else Ink.Cream,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = likeScale
-                        scaleY = likeScale
-                    },
-                )
-            }
-        }
-
-        Spacer(Modifier.height(8.dp))
-
-        // seek bar
-        Slider(
-            value = progress,
-            onValueChange = { scrub = it },
-            onValueChangeFinished = {
-                scrub?.let { vm.seekTo((it * duration).toLong()) }
-                scrub = null
-            },
-            colors = SliderDefaults.colors(
-                thumbColor = Ink.Cream,
-                activeTrackColor = Ink.Cream,
-                inactiveTrackColor = Color(0x33FFFFFF),
-            ),
+        SeekBar(
+            progress = progress,
+            onScrub = { scrub = it },
+            onSeek = { vm.seekTo((it * duration).toLong()) },
         )
         Row(
             Modifier.fillMaxWidth(),
@@ -393,61 +469,46 @@ private fun FullPlayer(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                formatTime((progress * duration).toLong()),
+                formatTime(elapsed),
                 style = MaterialTheme.typography.bodySmall,
-                color = Ink.Muted,
+                color = Ink.Cream.copy(alpha = 0.6f),
             )
             vm.audioInfo?.let { info ->
                 Text(
                     info,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Ink.Muted,
+                    color = Ink.Cream.copy(alpha = 0.6f),
                     modifier = Modifier
-                        .border(1.dp, Ink.Hairline, CircleShape)
+                        .border(1.dp, Color(0x33FFFFFF), CircleShape)
                         .padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
             Text(
-                formatTime(vm.durationMs),
+                "-" + formatTime(duration - elapsed),
                 style = MaterialTheme.typography.bodySmall,
-                color = Ink.Muted,
+                color = Ink.Cream.copy(alpha = 0.6f),
             )
         }
 
-        Spacer(Modifier.height(12.dp))
-
-        // transport controls
+        // transport
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = vm::toggleShuffle) {
-                Icon(
-                    Icons.Rounded.Shuffle,
-                    contentDescription = "Shuffle",
-                    tint = if (vm.shuffle) Ink.Sage else Ink.Muted,
-                )
-            }
-            IconButton(onClick = vm::previous, enabled = vm.hasPrevious, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    Icons.Rounded.SkipPrevious,
-                    contentDescription = "Previous",
-                    tint = Ink.Cream,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
+            Glyph(Icons.Rounded.SkipPrevious, "Previous", 46.dp, enabled = vm.hasPrevious, onClick = vm::previous)
             Box(
                 Modifier
-                    .size(76.dp)
-                    .background(Ink.Cream, CircleShape)
-                    .clickable(onClick = vm::togglePlay),
+                    .size(88.dp)
+                    .bounceClick(onClick = vm::togglePlay),
                 contentAlignment = Alignment.Center,
             ) {
                 if (vm.buffering) {
                     CircularProgressIndicator(
-                        modifier = Modifier.size(30.dp),
-                        color = Ink.Black,
+                        modifier = Modifier.size(34.dp),
+                        color = Ink.Cream,
                         strokeWidth = 3.dp,
                     )
                 } else {
@@ -455,97 +516,140 @@ private fun FullPlayer(
                         Icon(
                             imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                             contentDescription = if (isPlaying) "Pause" else "Play",
-                            tint = Ink.Black,
-                            modifier = Modifier.size(40.dp),
+                            tint = Ink.Cream,
+                            modifier = Modifier.size(64.dp),
                         )
                     }
                 }
             }
-            IconButton(onClick = vm::next, enabled = vm.hasNext, modifier = Modifier.size(56.dp)) {
-                Icon(
-                    Icons.Rounded.SkipNext,
-                    contentDescription = "Next",
-                    tint = Ink.Cream,
-                    modifier = Modifier.size(34.dp),
-                )
-            }
-            IconButton(onClick = vm::cycleRepeat) {
-                Icon(
-                    imageVector = if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    contentDescription = "Repeat",
-                    tint = if (vm.repeatMode == Player.REPEAT_MODE_OFF) Ink.Muted else Ink.Sage,
-                )
-            }
+            Glyph(Icons.Rounded.SkipNext, "Next", 46.dp, enabled = vm.hasNext, onClick = vm::next)
         }
 
         vm.playerError?.let { error ->
-            Spacer(Modifier.height(8.dp))
             Text(
                 error,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
                 textAlign = TextAlign.Center,
-                maxLines = 3,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
 
-        Spacer(Modifier.height(16.dp))
-
-        // bottom pills
+        // bottom icons
         Row(
-            Modifier.fillMaxWidth(),
+            Modifier
+                .fillMaxWidth()
+                .padding(top = 4.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            BottomPill(
-                icon = Icons.Rounded.Bedtime,
-                label = vm.sleepRemainingMs?.let { formatTime(it) } ?: "Sleep",
-                highlighted = vm.sleepEndsAt != null,
-                onClick = onSleep,
+            BottomIcon(Icons.Rounded.FormatQuote, "Lyrics", active = showLyrics, onClick = onToggleLyrics)
+            BottomIcon(Icons.Rounded.Bedtime, "Sleep timer", active = vm.sleepEndsAt != null, onClick = onSleep)
+            BottomIcon(Icons.Rounded.Shuffle, "Shuffle", active = vm.shuffle, onClick = vm::toggleShuffle)
+            BottomIcon(
+                if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                "Repeat",
+                active = vm.repeatMode != Player.REPEAT_MODE_OFF,
+                onClick = vm::cycleRepeat,
             )
-            BottomPill(
-                icon = Icons.Rounded.FormatQuote,
-                label = "Lyrics",
-                highlighted = showLyrics,
-                onClick = { showLyrics = !showLyrics },
-            )
-            BottomPill(
-                icon = Icons.AutoMirrored.Rounded.QueueMusic,
-                label = "Up next",
-                highlighted = false,
-                onClick = onQueue,
-            )
+            BottomIcon(Icons.AutoMirrored.Rounded.QueueMusic, "Up next", active = false, onClick = onQueue)
         }
-
-        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
-private fun BottomPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    highlighted: Boolean,
-    onClick: () -> Unit,
+private fun TitleBlock(
+    vm: PlayerViewModel,
+    liked: Boolean,
+    startInset: Dp,
+    compact: Boolean,
+    onMenu: (Song) -> Unit,
 ) {
     Row(
         Modifier
-            .background(Color(0x1AFFFFFF), CircleShape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 12.dp),
+            .fillMaxWidth()
+            .then(if (compact) Modifier.height(ThumbArt) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Spacer(Modifier.width(startInset))
+        Column(Modifier.weight(1f)) {
+            Text(
+                vm.currentTitle ?: "",
+                style = if (compact) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                color = Ink.Cream,
+                maxLines = if (compact) 1 else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                vm.currentArtist ?: "",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink.Cream.copy(alpha = 0.65f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        val likeScale by animateFloatAsState(
+            targetValue = if (liked) 1.18f else 1f,
+            animationSpec = spring(dampingRatio = 0.35f, stiffness = 400f),
+            label = "likeScale",
+        )
+        GlassIconButton(
+            icon = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+            description = "Like",
+            tint = if (liked) Ink.Gold else Ink.Cream,
+            modifier = Modifier.graphicsLayer {
+                scaleX = likeScale
+                scaleY = likeScale
+            },
+        ) {
+            vm.currentSong?.let { vm.toggleLike(it) }
+        }
+        Spacer(Modifier.width(10.dp))
+        GlassIconButton(Icons.Rounded.MoreHoriz, "More") {
+            vm.currentSong?.let(onMenu)
+        }
+    }
+}
+
+@Composable
+private fun Glyph(icon: ImageVector, description: String, size: Dp, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(size + 24.dp)
+            .bounceClick(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
     ) {
         Icon(
             icon,
-            contentDescription = null,
-            tint = if (highlighted) Ink.Gold else Ink.Cream,
-            modifier = Modifier.size(20.dp),
+            contentDescription = description,
+            tint = Ink.Cream.copy(alpha = if (enabled) 1f else 0.35f),
+            modifier = Modifier.size(size),
         )
-        Spacer(Modifier.width(8.dp))
-        Text(
-            label,
-            color = if (highlighted) Ink.Gold else Ink.Cream,
-            fontWeight = FontWeight.Medium,
+    }
+}
+
+@Composable
+private fun BottomIcon(icon: ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
+    val background by animateColorAsState(
+        if (active) Color(0x33FFFFFF) else Color.Transparent,
+        label = "bottomIconBg",
+    )
+    Box(
+        Modifier
+            .size(48.dp)
+            .bounceClick(onClick = onClick)
+            .clip(CircleShape)
+            .background(background),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            icon,
+            contentDescription = description,
+            tint = if (active) Ink.Cream else Ink.Cream.copy(alpha = 0.6f),
+            modifier = Modifier.size(24.dp),
         )
     }
 }

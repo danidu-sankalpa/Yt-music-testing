@@ -74,7 +74,7 @@ fun LibraryScreen(
                 icon = Icons.Rounded.History,
                 title = "History",
                 subtitle = "${vm.history.size} plays",
-                tint = Ink.Sage,
+                tint = Ink.Mint,
                 onClick = { onOpen("history") },
             )
         }

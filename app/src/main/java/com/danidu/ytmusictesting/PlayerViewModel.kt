@@ -41,7 +41,7 @@ data class Shelf(
     val loading: Boolean = true,
 )
 
-private val DefaultAccent = Color(0xFF2F4A3A)
+private val DefaultAccent = Color(0xFF0E4D45)
 
 class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -107,6 +107,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     var accent by mutableStateOf(DefaultAccent)
+        private set
+
+    /** Three colours from the artwork; the Now Playing background drifts between them. */
+    var accents by mutableStateOf(List(3) { DefaultAccent })
         private set
 
     var playing by mutableStateOf(false)
@@ -300,6 +304,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         accentJob?.cancel()
         if (url == null) {
             accent = DefaultAccent
+            accents = List(3) { DefaultAccent }
             return
         }
         accentJob = viewModelScope.launch {
@@ -312,11 +317,16 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                     .build()
                 val result = context.imageLoader.execute(request)
                 val bitmap = (result as? SuccessResult)?.drawable?.toBitmap() ?: return@launch
-                val rgb = withContext(Dispatchers.Default) {
+                val rgbs = withContext(Dispatchers.Default) {
                     val palette = Palette.from(bitmap).maximumColorCount(16).generate()
-                    (palette.vibrantSwatch ?: palette.mutedSwatch ?: palette.dominantSwatch)?.rgb
-                } ?: return@launch
-                accent = lerp(Color(rgb), Color.Black, 0.45f)
+                    val first = palette.vibrantSwatch ?: palette.dominantSwatch ?: palette.mutedSwatch
+                    val second = palette.darkVibrantSwatch ?: palette.mutedSwatch ?: first
+                    val third = palette.mutedSwatch ?: palette.dominantSwatch ?: first
+                    listOfNotNull(first?.rgb, second?.rgb, third?.rgb)
+                }
+                if (rgbs.size < 3) return@launch
+                accent = lerp(Color(rgbs[0]), Color.Black, 0.45f)
+                accents = rgbs.map { lerp(Color(it), Color.Black, 0.3f) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

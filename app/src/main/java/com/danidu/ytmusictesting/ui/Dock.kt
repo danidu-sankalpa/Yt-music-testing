@@ -49,7 +49,7 @@ fun Dock(selected: NavTab, onSelect: (NavTab) -> Unit, modifier: Modifier = Modi
         NavTab.entries.forEach { tab ->
             val isSelected = tab == selected
             val background by animateColorAsState(
-                if (isSelected) Ink.Sage else Color.Transparent,
+                if (isSelected) Ink.Mint else Color.Transparent,
                 label = "dockBg",
             )
             val foreground by animateColorAsState(

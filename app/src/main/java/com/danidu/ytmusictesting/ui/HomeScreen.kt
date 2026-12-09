@@ -3,6 +3,14 @@ package com.danidu.ytmusictesting
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.util.lerp
+import kotlin.math.abs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,12 +81,15 @@ fun HomeScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
         ) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    Text(
-                        "YT MUSIC TESTING",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Ink.Muted,
+                    Image(
+                        painterResource(R.drawable.megha_wordmark),
+                        contentDescription = "Megha",
+                        modifier = Modifier
+                            .height(30.dp)
+                            .aspectRatio(3.316f),
+                        contentScale = ContentScale.Fit,
                     )
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(14.dp))
                     Text(
                         greeting(),
                         style = MaterialTheme.typography.headlineLarge,
@@ -91,10 +102,10 @@ fun HomeScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
             val heroSongs = if (vm.recent.isNotEmpty()) vm.recent else firstShelf?.songs.orEmpty()
             if (heroSongs.isNotEmpty()) {
                 item {
-                    HeroCard(
-                        song = heroSongs.first(),
-                        label = if (vm.recent.isNotEmpty()) "CONTINUE LISTENING" else "PICKED FOR YOU",
-                        onClick = { vm.playSongs(heroSongs, 0) },
+                    TopPicks(
+                        songs = heroSongs.take(8),
+                        title = if (vm.recent.isNotEmpty()) "Continue listening" else "Top picks",
+                        onPlay = { index -> vm.playSongs(heroSongs.take(8), index) },
                     )
                 }
             }
@@ -125,52 +136,75 @@ fun HomeScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
 }
 
 @Composable
-private fun HeroCard(song: Song, label: String, onClick: () -> Unit) {
-    Box(
-        Modifier
-            .padding(horizontal = 20.dp)
-            .fillMaxWidth()
-            .aspectRatio(1.5f)
-            .clip(RoundedCornerShape(28.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Art(song.thumbnailUrl, Modifier.fillMaxSize(), RoundedCornerShape(28.dp))
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE050605)))),
+private fun TopPicks(songs: List<Song>, title: String, onPlay: (Int) -> Unit) {
+    val pagerState = rememberPagerState { songs.size }
+    Column {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleLarge,
+            color = Ink.Cream,
+            modifier = Modifier.padding(horizontal = 20.dp),
         )
-        Column(
-            Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 20.dp, bottom = 20.dp, end = 84.dp),
-        ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Ink.Cream.copy(alpha = 0.7f))
-            Spacer(Modifier.height(6.dp))
-            Text(
-                song.title,
-                style = MaterialTheme.typography.headlineSmall,
-                color = Ink.Cream,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                song.artist,
-                style = MaterialTheme.typography.bodyMedium,
-                color = Ink.Gold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Box(
-            Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 20.dp, bottom = 20.dp)
-                .size(52.dp)
-                .border(1.dp, Ink.Cream, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Ink.Cream)
+        Spacer(Modifier.height(12.dp))
+        HorizontalPager(
+            state = pagerState,
+            contentPadding = PaddingValues(horizontal = 36.dp),
+            pageSpacing = 12.dp,
+        ) { page ->
+            val song = songs[page]
+            Box(
+                Modifier
+                    .graphicsLayer {
+                        val offset = abs((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+                            .coerceIn(0f, 1f)
+                        val s = lerp(1f, 0.9f, offset)
+                        scaleX = s
+                        scaleY = s
+                        alpha = lerp(1f, 0.55f, offset)
+                    }
+                    .fillMaxWidth()
+                    .aspectRatio(0.88f)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable { onPlay(page) },
+            ) {
+                Art(song.thumbnailUrl, Modifier.fillMaxSize(), RoundedCornerShape(24.dp))
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE050605)))),
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.BottomStart)
+                        .padding(start = 18.dp, bottom = 18.dp, end = 82.dp),
+                ) {
+                    Text(
+                        song.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Ink.Cream,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        song.artist,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = Ink.Cream.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Box(
+                    Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 18.dp, bottom = 18.dp)
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Ink.Mint),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = "Play", tint = Ink.Black)
+                }
+            }
         }
     }
 }
@@ -210,7 +244,7 @@ private fun ShelfRow(
                     Box(
                         Modifier
                             .size(150.dp)
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(12.dp))
                             .pulse(),
                     )
                 }
@@ -239,17 +273,17 @@ private fun SongCard(song: Song, active: Boolean, onClick: () -> Unit, onLongCli
     Column(
         Modifier
             .width(150.dp)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(12.dp))
             .combinedClickable(onClick = onClick, onLongClick = onLongClick),
     ) {
-        Art(song.thumbnailUrl, Modifier.size(150.dp), RoundedCornerShape(18.dp))
+        Art(song.thumbnailUrl, Modifier.size(150.dp), RoundedCornerShape(12.dp))
         Spacer(Modifier.height(8.dp))
         Text(
             song.title,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (active) Ink.Sage else Ink.Cream,
+            color = if (active) Ink.Mint else Ink.Cream,
         )
         Text(
             song.artist,

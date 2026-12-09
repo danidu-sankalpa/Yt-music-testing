@@ -97,7 +97,7 @@ fun SongRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge,
-                color = if (active) Ink.Sage else Ink.Cream,
+                color = if (active) Ink.Mint else Ink.Cream,
             )
             Text(
                 song.artist,
@@ -147,7 +147,7 @@ fun MenuItem(icon: ImageVector, label: String, onClick: () -> Unit) {
             .padding(horizontal = 24.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = Ink.Sage)
+        Icon(icon, contentDescription = null, tint = Ink.Mint)
         Spacer(Modifier.width(18.dp))
         Text(label, style = MaterialTheme.typography.bodyLarge, color = Ink.Cream)
     }

@@ -10,7 +10,11 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -68,7 +72,18 @@ fun AppShell(vm: PlayerViewModel = viewModel()) {
     ) {
         AnimatedContent(
             targetState = tab to sub,
-            transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(160)) },
+            transitionSpec = {
+                val opening = targetState.second != null && initialState.second == null
+                val closing = targetState.second == null && initialState.second != null
+                when {
+                    opening -> (slideInHorizontally(tween(320)) { it } + fadeIn(tween(220))) togetherWith
+                        (fadeOut(tween(220)) + scaleOut(tween(320), targetScale = 0.94f))
+                    closing -> (fadeIn(tween(220)) + scaleIn(tween(320), initialScale = 0.94f)) togetherWith
+                        (slideOutHorizontally(tween(320)) { it } + fadeOut(tween(220)))
+                    else -> (fadeIn(tween(260)) + scaleIn(tween(260), initialScale = 0.97f)) togetherWith
+                        fadeOut(tween(160))
+                }
+            },
             label = "screen",
         ) { (currentTab, currentSub) ->
             when {

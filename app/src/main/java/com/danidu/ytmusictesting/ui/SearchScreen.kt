@@ -59,11 +59,11 @@ fun SearchScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
                 vm.search()
             }),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = Ink.Sage,
+                focusedBorderColor = Ink.Mint,
                 unfocusedBorderColor = Ink.Hairline,
                 focusedContainerColor = Ink.Surface,
                 unfocusedContainerColor = Ink.Surface,
-                cursorColor = Ink.Sage,
+                cursorColor = Ink.Mint,
                 focusedTextColor = Ink.Cream,
                 unfocusedTextColor = Ink.Cream,
             ),
@@ -73,7 +73,7 @@ fun SearchScreen(vm: PlayerViewModel, onMenu: (Song) -> Unit, bottomPad: Dp) {
             when {
                 vm.searching -> CircularProgressIndicator(
                     Modifier.align(Alignment.Center),
-                    color = Ink.Sage,
+                    color = Ink.Mint,
                 )
 
                 vm.searchError != null -> Text(

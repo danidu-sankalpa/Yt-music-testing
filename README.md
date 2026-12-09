@@ -1,4 +1,4 @@
-# Yt-music-testing
+# Megha
 
 A small Android test app (Kotlin + Jetpack Compose) that searches YT Music and plays songs in a native player. No WebView, all UI is native.
 

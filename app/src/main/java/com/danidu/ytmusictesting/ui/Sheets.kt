@@ -130,7 +130,7 @@ fun QueueSheet(vm: PlayerViewModel, onDismiss: () -> Unit) {
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = if (current) Ink.Sage else Ink.Cream,
+                            color = if (current) Ink.Mint else Ink.Cream,
                         )
                         Text(
                             song.artist,

@@ -13,8 +13,8 @@ object Ink {
     val Black = Color(0xFF050605)
     val Surface = Color(0xFF111412)
     val SurfaceHigh = Color(0xFF1A1E1B)
-    val Sage = Color(0xFF9FBFA8)
-    val SageDeep = Color(0xFF2F4A3A)
+    val Mint = Color(0xFF7EF4D9)
+    val MintDeep = Color(0xFF0E4D45)
     val Cream = Color(0xFFF2EFE6)
     val Muted = Color(0xFF9AA39D)
     val Gold = Color(0xFFF0C987)
@@ -24,10 +24,11 @@ object Ink {
 private val base = Typography()
 
 private val AppTypography = base.copy(
-    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Light, letterSpacing = (-0.5).sp),
-    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Light),
-    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Normal),
-    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Normal),
+    headlineLarge = base.headlineLarge.copy(fontWeight = FontWeight.Bold, fontSize = 34.sp, letterSpacing = (-0.5).sp),
+    headlineMedium = base.headlineMedium.copy(fontWeight = FontWeight.Bold),
+    headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.Bold),
+    titleLarge = base.titleLarge.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp),
+    titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
     labelSmall = base.labelSmall.copy(letterSpacing = 2.sp),
 )
 
@@ -35,7 +36,7 @@ private val AppTypography = base.copy(
 fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Ink.Sage,
+            primary = Ink.Mint,
             onPrimary = Ink.Black,
             secondary = Ink.Gold,
             background = Ink.Black,

@@ -1,6 +1,9 @@
 package com.danidu.ytmusictesting
 
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -22,22 +25,28 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.abs
 
-/** Lyrics that follow the song: the current line is bright, the rest are dim. */
+/** Big bold lyrics that follow the song. The current line is sharp, the rest are dim and blurred. */
 @Composable
 fun LyricsView(vm: PlayerViewModel, modifier: Modifier = Modifier) {
     val lyrics = vm.lyrics
     Box(modifier, contentAlignment = Alignment.Center) {
         when {
-            vm.lyricsLoading -> CircularProgressIndicator(color = Ink.Sage)
+            vm.lyricsLoading -> CircularProgressIndicator(color = Ink.Cream)
 
             lyrics == null || lyrics.lines.isEmpty() -> Text(
                 "No lyrics found for this song",
-                color = Ink.Muted,
+                color = Ink.Cream.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
             )
 
@@ -65,36 +74,62 @@ private fun LyricLines(vm: PlayerViewModel, lyrics: Lyrics, modifier: Modifier) 
     LaunchedEffect(lyrics) { listState.scrollToItem(0) }
     LaunchedEffect(activeIndex) {
         if (activeIndex >= 0) {
-            listState.animateScrollToItem(activeIndex, -with(density) { 90.dp.roundToPx() })
+            listState.animateScrollToItem(activeIndex, -with(density) { 70.dp.roundToPx() })
         }
     }
 
     LazyColumn(
         modifier,
         state = listState,
-        contentPadding = PaddingValues(vertical = 120.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 240.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         itemsIndexed(lyrics.lines) { index, line ->
-            val color by animateColorAsState(
+            val synced = lyrics.synced
+            val isActive = index == activeIndex
+            val distance = if (synced && activeIndex >= 0) abs(index - activeIndex) else 0
+
+            val textAlpha by animateFloatAsState(
                 targetValue = when {
-                    !lyrics.synced -> Ink.Cream.copy(alpha = 0.85f)
-                    index == activeIndex -> Ink.Cream
-                    else -> Ink.Cream.copy(alpha = 0.32f)
+                    !synced -> 0.9f
+                    isActive -> 1f
+                    else -> 0.4f
                 },
-                animationSpec = tween(300),
-                label = "lyricColor",
+                animationSpec = tween(350),
+                label = "lyricAlpha",
             )
+            val textScale by animateFloatAsState(
+                targetValue = if (!synced || isActive) 1f else 0.92f,
+                animationSpec = spring(stiffness = Spring.StiffnessLow),
+                label = "lyricScale",
+            )
+            val blurRadius by animateDpAsState(
+                targetValue = (distance.coerceAtMost(4) * 1.5f).dp,
+                animationSpec = tween(350),
+                label = "lyricBlur",
+            )
+
             Text(
                 text = line.text.ifBlank { "♪" },
-                color = color,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Ink.Cream,
+                style = MaterialTheme.typography.headlineMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 30.sp,
+                    lineHeight = 37.sp,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .blur(radius = blurRadius, edgeTreatment = BlurredEdgeTreatment.Unbounded)
+                    .graphicsLayer {
+                        alpha = textAlpha
+                        scaleX = textScale
+                        scaleY = textScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        enabled = lyrics.synced,
+                        enabled = synced,
                     ) { vm.seekTo(line.timeMs) },
             )
         }
