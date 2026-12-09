@@ -21,9 +21,19 @@ fun Song.toMediaItem(): MediaItem =
                 .setTitle(title)
                 .setArtist(artist)
                 .setArtworkUri(thumbnailUrl?.let { Uri.parse(it) })
+                .setDurationMs(durationSec * 1000)
                 .build()
         )
         .build()
+
+fun MediaItem.toSong(): Song =
+    Song(
+        id = mediaId,
+        title = mediaMetadata.title?.toString() ?: "",
+        artist = mediaMetadata.artist?.toString() ?: "",
+        thumbnailUrl = mediaMetadata.artworkUri?.toString(),
+        durationSec = (mediaMetadata.durationMs ?: 0L) / 1000,
+    )
 
 fun formatTime(ms: Long): String {
     val totalSec = (ms.coerceAtLeast(0L)) / 1000

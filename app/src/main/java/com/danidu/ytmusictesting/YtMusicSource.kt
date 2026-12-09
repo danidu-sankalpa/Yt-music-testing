@@ -26,6 +26,10 @@ object YtMusicSource {
     private class CachedUrl(val url: String, val time: Long)
 
     private val streamCache = ConcurrentHashMap<String, CachedUrl>()
+    private val audioLabels = ConcurrentHashMap<String, String>()
+
+    /** e.g. "WEBM · 160 kbps", known once a song's stream has been resolved. */
+    fun audioLabel(videoId: String): String? = audioLabels[videoId]
     private var initialized = false
 
     @Synchronized
@@ -71,6 +75,8 @@ object YtMusicSource {
             ?: throw IOException("No playable audio stream found")
 
         val url = best.content
+        val format = best.format?.suffix?.uppercase() ?: "AUDIO"
+        audioLabels[videoId] = if (best.averageBitrate > 0) "$format · ${best.averageBitrate} kbps" else format
         streamCache[videoId] = CachedUrl(url, now)
         return url
     }
