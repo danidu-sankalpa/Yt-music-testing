@@ -116,7 +116,7 @@ fun AppShell(vm: PlayerViewModel = viewModel()) {
                 .padding(bottom = navBottom + 12.dp)
                 .graphicsLayer {
                     translationY = expansion.value * 220.dp.toPx()
-                    alpha = 1f - expansion.value
+                    alpha = (1f - expansion.value).coerceIn(0f, 1f)
                 },
         )
 

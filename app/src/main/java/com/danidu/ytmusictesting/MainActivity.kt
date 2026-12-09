@@ -10,6 +10,10 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 
 class MainActivity : ComponentActivity() {
@@ -33,7 +37,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AppTheme {
+                var crash by remember { mutableStateOf(CrashLog.read(applicationContext)) }
                 AppShell()
+                crash?.let { report ->
+                    CrashDialog(report) {
+                        CrashLog.clear(applicationContext)
+                        crash = null
+                    }
+                }
             }
         }
     }

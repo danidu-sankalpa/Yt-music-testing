@@ -17,9 +17,24 @@ android {
         versionName = "0.1.0"
     }
 
+    // A fixed test key, so every new APK installs over the previous one.
+    signingConfigs {
+        create("test") {
+            storeFile = file("test.keystore")
+            storePassword = "android"
+            keyAlias = "test"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("test")
+        }
+        // Release is not debuggable, which makes Compose animations far smoother than a debug build.
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("test")
         }
     }
 

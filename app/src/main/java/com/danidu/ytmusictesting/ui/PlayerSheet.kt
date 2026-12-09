@@ -141,14 +141,15 @@ fun PlayerSheet(
                     }
                 }
                 .graphicsLayer {
-                    shape = RoundedCornerShape(lerp(cornerPx, 0f, expansion.value))
+                    // the spring overshoots past 1, and a negative corner radius crashes Compose
+                    shape = RoundedCornerShape(lerp(cornerPx, 0f, expansion.value.coerceIn(0f, 1f)))
                     clip = true
                 }
                 .background(Ink.SurfaceHigh)
                 .drawBehind {
                     drawRect(
                         brush = Brush.verticalGradient(listOf(accent, Ink.Black)),
-                        alpha = expansion.value,
+                        alpha = expansion.value.coerceIn(0f, 1f),
                     )
                 }
                 .draggable(
